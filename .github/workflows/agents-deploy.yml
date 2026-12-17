@@ -52,6 +52,10 @@ jobs:
           fi
       # Specialists first, then hive, which connects to them as peers.
       - name: Deploy agents
+        env:
+          # Inputs go through env, never straight into the script (no injection).
+          DEPLOY_REF: ${{ inputs.ref }}
+          DEPLOY_REPO: https://github.com/${{ github.repository }}
         run: |
           set -euo pipefail
           for agent in student-coach life-ops study-brief hive; do
@@ -64,8 +68,8 @@ jobs:
               # raw output (which can include a one-time alias token) out of the log.
               set +e
               npx agent-sdk deploy --dir . --slug "$agent" \
-                --repo "https://github.com/${{ github.repository }}" \
-                --ref "${{ inputs.ref }}" --path "agents/$agent" --json > deploy.json 2> deploy.err
+                --repo "$DEPLOY_REPO" \
+                --ref "$DEPLOY_REF" --path "agents/$agent" --json > deploy.json 2> deploy.err
               status=$?
               set -e
               jq -r '.. | objects | to_entries[] | select(.key | test("token|secret|key"; "i")) | .value | strings' deploy.json 2>/dev/null \
