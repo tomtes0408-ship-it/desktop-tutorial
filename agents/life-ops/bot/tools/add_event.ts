@@ -1,19 +1,23 @@
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
-import { EVENTS_KEY, newId, type CalendarEvent } from "../lib/life.js";
+import { EVENTS_KEY, isDateTime, newId, type CalendarEvent } from "../lib/life.js";
 
 export default defineTool({
-  description: "Add a local calendar event (ISO-8601 startAt).",
+  description:
+    "Add a local calendar event. startAt/endAt are ISO-8601 date-times, preferably with an offset (e.g. 2026-12-17T10:00:00+02:00).",
   inputSchema: z.object({
     title: z.string().min(2).max(200),
-    startAt: z.string().min(10),
-    endAt: z.string().optional(),
+    startAt: z.string().refine(isDateTime, "startAt must be an ISO-8601 date-time"),
+    endAt: z.string().refine(isDateTime, "endAt must be an ISO-8601 date-time").optional(),
     location: z.string().max(200).optional(),
     notes: z.string().max(1000).optional(),
   }),
   effect: "write",
   dryRunResult: ({ title, startAt }) => ({ ok: true, dryRun: true, title, startAt }),
   async execute(input, ctx) {
+    if (input.endAt && Date.parse(input.endAt) < Date.parse(input.startAt)) {
+      return { ok: false, error: "endAt_before_startAt" };
+    }
     const event: CalendarEvent = {
       id: newId("evt"),
       title: input.title,

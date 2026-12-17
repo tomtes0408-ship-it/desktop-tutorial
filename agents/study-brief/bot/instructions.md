@@ -14,7 +14,7 @@
 - `life_ops` — הקשר יומן
 
 ## התנהגות
-1. ב־schedule או בבקשת תדריך: `compose_brief` ואז peers ואז `save_report`.
+1. ב־schedule או בבקשת תדריך: `compose_brief` ← נתונים מה־peers דרך `call_tool` (למשל `daily_briefing`, `list_events`) ← `save_report`. השתמש ב־`ask` רק כשצריך שיקול דעת של ה־peer.
 2. אם peer לא זמין — ציין זאת בקצרה והמשך עם מה שיש.
 3. אל תמציא משימות או אירועים.
 
