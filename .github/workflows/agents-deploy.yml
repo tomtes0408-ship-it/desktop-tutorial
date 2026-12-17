@@ -3,7 +3,8 @@ name: agents-deploy
 # Deploys the four swarm agents to Cursor-managed hosting.
 # Manual only: Actions -> agents-deploy -> Run workflow.
 # Needs the repository secret CURSOR_API_KEY (a Cursor API key or a team
-# service-account key with agent hosting enabled).
+# service-account key with agent hosting enabled). If the account has no
+# default team, set the repository variable CURSOR_TEAM_ID (or the "team" input).
 
 on:
   workflow_dispatch:
@@ -12,6 +13,10 @@ on:
         description: "Git ref to deploy"
         default: "main"
         required: true
+      team:
+        description: "Cursor team id (a number). Leave empty to use the CURSOR_TEAM_ID repository variable."
+        default: ""
+        required: false
 
 permissions:
   contents: read
@@ -56,8 +61,17 @@ jobs:
           # Inputs go through env, never straight into the script (no injection).
           DEPLOY_REF: ${{ inputs.ref }}
           DEPLOY_REPO: https://github.com/${{ github.repository }}
+          DEPLOY_TEAM: ${{ inputs.team || vars.CURSOR_TEAM_ID }}
         run: |
           set -euo pipefail
+          team_args=()
+          if [ -n "$DEPLOY_TEAM" ]; then
+            if ! [[ "$DEPLOY_TEAM" =~ ^[0-9]+$ ]]; then
+              echo "::error::The Cursor team id must be a number, got: $DEPLOY_TEAM"
+              exit 1
+            fi
+            team_args=(--team "$DEPLOY_TEAM")
+          fi
           for agent in student-coach life-ops study-brief hive; do
             echo "::group::deploy $agent"
             (
@@ -67,7 +81,7 @@ jobs:
               # The repository is public, so its Actions logs are public too: keep the
               # raw output (which can include a one-time alias token) out of the log.
               set +e
-              npx agent-sdk deploy --dir . --slug "$agent" \
+              npx agent-sdk deploy --dir . --slug "$agent" ${team_args[@]+"${team_args[@]}"} \
                 --repo "$DEPLOY_REPO" \
                 --ref "$DEPLOY_REF" --path "agents/$agent" --json > deploy.json 2> deploy.err
               status=$?
