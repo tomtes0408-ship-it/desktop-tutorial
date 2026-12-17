@@ -55,3 +55,14 @@ done
 - חיבור Slack
 - MCP ליומן/מייל אמיתי ב־`life-ops`
 - Deploy מנוהל של ארבעת ה־slugs + אישור peers באותו team
+
+## פריסה לענן (Cursor)
+
+הפריסה רצה מ־GitHub Actions, ידנית בלבד:
+
+1. שמור את מפתח ה־API של Cursor כסוד במאגר: **Settings ← Secrets and variables ← Actions ← New repository secret**, בשם `CURSOR_API_KEY`.
+2. **Actions ← agents-deploy ← Run workflow**.
+
+ה־workflow בודק את המפתח, ואז פורס לפי הסדר `student-coach`, `life-ops`, `study-brief`, `hive`. המאגר ציבורי, ולכן יומני Actions גלויים לכולם: טוקנים שהפריסה מדפיסה מוסתרים ביומן ולא נשמרים.
+
+הסוכנים שנפרסו מופיעים ב־https://cursor.com/dashboard/deployed-agents.
