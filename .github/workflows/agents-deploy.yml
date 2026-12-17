@@ -1,0 +1,79 @@
+name: agents-deploy
+
+# Deploys the four swarm agents to Cursor-managed hosting.
+# Manual only: Actions -> agents-deploy -> Run workflow.
+# Needs the repository secret CURSOR_API_KEY (a Cursor API key or a team
+# service-account key with agent hosting enabled).
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to deploy"
+        default: "main"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agents-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+      AGENT_SERVE_NO_UPDATE_CHECK: "1"
+    steps:
+      - name: Require the CURSOR_API_KEY secret
+        run: |
+          if [ -z "$CURSOR_API_KEY" ]; then
+            echo "::error::Add the repository secret CURSOR_API_KEY (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the Cursor account
+        working-directory: agents/hive
+        run: |
+          npm ci --no-audit --no-fund
+          # Public log: report only whether the key works, not the account details.
+          if npx agent-sdk whoami >/dev/null 2>&1; then
+            echo "Cursor credential OK"
+          else
+            echo "::error::CURSOR_API_KEY did not authenticate with Cursor. Check the key, and that your Cursor team has agent hosting turned on."
+            exit 1
+          fi
+      # Specialists first, then hive, which connects to them as peers.
+      - name: Deploy agents
+        run: |
+          set -euo pipefail
+          for agent in student-coach life-ops study-brief hive; do
+            echo "::group::deploy $agent"
+            (
+              cd "agents/$agent"
+              npm ci --no-audit --no-fund
+              npx agent-sdk validate --dir .
+              # The repository is public, so its Actions logs are public too: keep the
+              # raw output (which can include a one-time alias token) out of the log.
+              set +e
+              npx agent-sdk deploy --dir . --slug "$agent" \
+                --repo "https://github.com/${{ github.repository }}" \
+                --ref "${{ inputs.ref }}" --path "agents/$agent" --json > deploy.json 2> deploy.err
+              status=$?
+              set -e
+              jq -r '.. | objects | to_entries[] | select(.key | test("token|secret|key"; "i")) | .value | strings' deploy.json 2>/dev/null \
+                | while read -r value; do echo "::add-mask::$value"; done
+              jq 'walk(if type == "object" then with_entries(if (.key | test("token|secret|key"; "i")) then .value = "***" else . end) else . end)' deploy.json 2>/dev/null || true
+              grep -v -i -E "token|secret" deploy.err || true
+              rm -f deploy.json deploy.err
+              exit $status
+            )
+            echo "::endgroup::"
+          done
