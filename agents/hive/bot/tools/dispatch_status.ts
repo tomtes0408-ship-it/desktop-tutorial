@@ -60,6 +60,9 @@ export default defineTool({
       record.error = error instanceof Error ? error.message : String(error);
     }
     record.updatedAt = new Date().toISOString();
+    if (record.status === "completed" && !record.verification) {
+      record.verification = { state: "self-reported" };
+    }
     await ctx.host.kv.put(key, record);
     return { ok: record.status !== "failed", dispatch: record };
   },

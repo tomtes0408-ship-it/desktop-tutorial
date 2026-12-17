@@ -76,6 +76,7 @@ export default defineTool({
         "external agent is only in the directory; add a peer connection file to reach it live";
     }
     record.updatedAt = new Date().toISOString();
+    if (record.status === "completed") record.verification = { state: "self-reported" };
 
     await ctx.host.kv.put(`${DISPATCH_PREFIX}${record.id}`, record);
     const index = ((await ctx.host.kv.get(DISPATCH_INDEX_KEY)) as string[] | null) ?? [];

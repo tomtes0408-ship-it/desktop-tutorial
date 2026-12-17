@@ -52,8 +52,37 @@ call study-brief compose_brief '{"kind":"morning"}' \
   | expect "study-brief compose_brief" 'len(r["result"]["sections"])==4'
 call hive list_swarm '{}' \
   | expect "hive list_swarm" 'r["result"]["total"]>=3'
-call hive dispatch_task '{"agentId":"student-coach","task":"briefing","toolName":"daily_briefing"}' \
-  | expect "hive -> student-coach direct tool" "r['result']['dispatch']['status']=='completed' and 'smoke task $RUN' in r['result']['dispatch']['reply']"
+DISP=$(call hive dispatch_task '{"agentId":"student-coach","task":"briefing","toolName":"daily_briefing"}')
+echo "$DISP" | expect "hive -> student-coach direct tool" "r['result']['dispatch']['status']=='completed' and 'smoke task $RUN' in r['result']['dispatch']['reply']"
+echo "$DISP" | expect "a peer answer starts as self-reported" "r['result']['dispatch']['verification']['state']=='self-reported'"
+DISP_ID=$(echo "$DISP" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["dispatch"]["id"])')
+call hive review_dispatch "{\"id\":\"$DISP_ID\",\"verdict\":\"PASS\",\"reviewer\":\"student-coach\",\"checks\":[\"self check\"]}" \
+  | expect "review_dispatch refuses self-review" 'r["result"]["error"]=="self_review_not_allowed"'
+call hive review_dispatch "{\"id\":\"$DISP_ID\",\"verdict\":\"PASS\",\"reviewer\":\"Student_Coach\",\"checks\":[\"self check\"]}" \
+  | expect "review_dispatch refuses self-review under another spelling" 'r["result"]["error"]=="self_review_not_allowed"'
+call hive review_dispatch "{\"id\":\"$DISP_ID\",\"verdict\":\"PASS\",\"reviewer\":\"coach\",\"checks\":[\"self check\"]}" \
+  | expect "review_dispatch refuses an unknown reviewer" 'r["result"]["error"]=="unknown_reviewer"'
+call hive review_dispatch "{\"id\":\"$DISP_ID\",\"verdict\":\"PASS\",\"reviewer\":\"critic\",\"checks\":[\"counts recomputed\"]}" \
+  | expect "review_dispatch records an independent PASS" "r['result']['dispatch']['verification']['state']=='pass' and r['result']['dispatch']['verification']['reviewer']=='critic'"
+call hive decision_log '{"action":"decide","ruleId":"rule_missing","choice":"option A","rationale":"no rule yet here","reversalEvidence":"none yet"}' \
+  | expect "decision_log refuses a decision without a rule" 'r["result"]["error"]=="rule_not_found"'
+RULE_ID=$(call hive decision_log "{\"action\":\"rule\",\"topic\":\"smoke $RUN\",\"rule\":\"pick the option with more paid commitments\"}" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["rule"]["id"])')
+call hive decision_log "{\"action\":\"decide\",\"ruleId\":\"$RULE_ID\",\"choice\":\"option B\",\"rationale\":\"two deposits vs zero\",\"reversalEvidence\":\"A gets more deposits\"}" \
+  | expect "decision_log records a decision against an earlier rule" "r['result']['decision']['ruleId']=='$RULE_ID'"
+call hive fetch_page '{"url":"http://en.wikipedia.org/wiki/Test"}' \
+  | expect "fetch_page refuses plain http" 'r["result"]["error"]=="https_only"'
+call hive fetch_page '{"url":"https://127.0.0.1/admin"}' \
+  | expect "fetch_page refuses hosts outside the allowlist" 'r["result"]["error"]=="host_not_allowed"'
+python3 - "$PWD" <<'PY' || { echo "FAIL: fetch allowlist and hive egressDomains differ"; exit 1; }
+import re, sys
+root = sys.argv[1]
+hosts = lambda path, pat: set(re.findall(r'"([a-z0-9.-]+\.[a-z]+)"', re.search(pat, open(path).read(), re.S).group(1)))
+lib = hosts(f"{root}/hive/bot/lib/fetch.ts", r"FETCH_ALLOWED_HOSTS = \[(.*?)\]")
+egress = hosts(f"{root}/hive/bot/agent.ts", r"egressDomains: \[(.*?)\]")
+assert lib and lib == egress, (lib, egress)
+PY
+echo "ok: fetch allowlist matches hive egressDomains"
 call hive dispatch_task '{"agentId":"life-ops","task":"events","toolName":"list_events","input":{"limit":50}}' \
   | expect "hive -> life-ops direct tool" "'smoke event $RUN' in r['result']['dispatch']['reply']"
 call hive dispatch_task '{"agentId":"nobody","task":"hello"}' \
