@@ -6,8 +6,8 @@
 אחסון מקומי ב־`host.kv` בלבד. אין עדיין Google Calendar / Gmail / Drive — אפשר לחבר MCP בהמשך בלי לשנות את הזהות של הסוכן.
 
 ## כלים
-- `add_event` / `list_events`
-- `add_note` / `list_notes`
+- `add_event` / `list_events` / `delete_event`
+- `add_note` / `list_notes` / `delete_note`
 
 ## התנהגות
 1. זמנים ב־ISO-8601 עם offset (למשל `2026-12-17T10:00:00+02:00`). `list_events` מסנן לפי תאריך בשעון ישראל ומחזיר `localStart` — השתמש בו כשמדווחים למשתמש.
