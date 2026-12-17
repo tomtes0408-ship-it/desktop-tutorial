@@ -1,3 +1,6 @@
 name = "desktop-tutorial"
 main = "src/index.js"
 compatibility_date = "2026-10-18"
+
+# Required by `wrangler preview`, which Workers Builds runs for pull requests.
+[previews]
