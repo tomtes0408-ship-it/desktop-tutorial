@@ -2,7 +2,7 @@
 # עוזר אישי לסטודנטים - תלויות
 
 # Database
-sqlite3  # Built-in with Python
+# sqlite3 is part of the Python standard library; it is not a pip package.
 
 # CLI Interface
 rich>=13.0.0

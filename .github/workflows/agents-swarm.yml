@@ -1,0 +1,28 @@
+name: agents-swarm
+
+on:
+  push:
+    paths: ["agents/**", ".github/workflows/agents-swarm.yml"]
+  pull_request:
+    paths: ["agents/**", ".github/workflows/agents-swarm.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install, typecheck and validate each agent
+        run: |
+          for d in agents/hive agents/student-coach agents/study-brief agents/life-ops; do
+            echo "::group::$d"
+            (cd "$d" && npm ci --no-audit --no-fund && npx tsc --noEmit && npx agent-sdk validate --dir .)
+            echo "::endgroup::"
+          done
+      - name: Swarm smoke test (tools only, no model)
+        run: agents/scripts/smoke.sh
