@@ -11,7 +11,7 @@ export default defineTool({
     category: z.string().min(2).max(40).optional(),
     priority: z.number().int().min(1).max(5).optional(),
     status: z.enum(["pending", "in_progress", "completed", "cancelled"]).optional(),
-    dueDate: z.string().optional(),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "dueDate must be YYYY-MM-DD").optional(),
     courseName: z.string().max(120).optional(),
   }),
   effect: "write",

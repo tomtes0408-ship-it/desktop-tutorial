@@ -29,3 +29,20 @@ export function sortTasks(tasks: StudyTask[]): StudyTask[] {
     return (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999");
   });
 }
+
+export const TIME_ZONE = "Asia/Jerusalem";
+
+/** Calendar date (YYYY-MM-DD) in Israel, optionally shifted by whole days. */
+export function localDate(offsetDays = 0, now: Date = new Date()): string {
+  const shifted = new Date(now.getTime() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(shifted);
+}
+
+export function isActive(task: StudyTask): boolean {
+  return task.status === "pending" || task.status === "in_progress";
+}

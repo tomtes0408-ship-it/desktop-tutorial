@@ -1,6 +1,6 @@
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
-import { sortTasks, TASKS_KEY, type StudyTask } from "../lib/tasks.js";
+import { isActive, localDate, sortTasks, TASKS_KEY, TIME_ZONE, type StudyTask } from "../lib/tasks.js";
 
 export default defineTool({
   description: "Build a structured daily study briefing from stored tasks.",
@@ -8,21 +8,23 @@ export default defineTool({
   effect: "read",
   async execute(_input, ctx) {
     const tasks = ((await ctx.host.kv.get(TASKS_KEY)) as StudyTask[] | null) ?? [];
-    const active = sortTasks(
-      tasks.filter((task) => task.status === "pending" || task.status === "in_progress"),
-    );
+    const active = sortTasks(tasks.filter(isActive));
     const urgent = active.filter((task) => task.priority <= 2);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDate();
     const dueToday = active.filter((task) => task.dueDate === today);
+    const overdue = active.filter((task) => task.dueDate !== undefined && task.dueDate < today);
 
     return {
       generatedAt: new Date().toISOString(),
-      timezoneNote: "Asia/Jerusalem (dates stored as YYYY-MM-DD)",
+      today,
+      timeZone: TIME_ZONE,
       counts: {
         active: active.length,
         urgent: urgent.length,
         dueToday: dueToday.length,
+        overdue: overdue.length,
       },
+      overdue,
       dueToday,
       urgent,
       nextUp: active.slice(0, 5),

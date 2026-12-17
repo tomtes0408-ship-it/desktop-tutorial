@@ -9,7 +9,7 @@ export default defineTool({
     description: z.string().max(1000).optional(),
     category: z.string().min(2).max(40).default("study"),
     priority: z.number().int().min(1).max(5).default(3),
-    dueDate: z.string().optional(),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "dueDate must be YYYY-MM-DD").optional(),
     courseName: z.string().max(120).optional(),
   }),
   effect: "write",

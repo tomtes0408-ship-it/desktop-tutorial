@@ -36,3 +36,81 @@ export const BUILTIN_PEERS: SwarmAgent[] = [
 export function normalizeId(id: string): string {
   return id.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
 }
+
+export const DISPATCH_PREFIX = "swarm:dispatch:";
+export const DISPATCH_INDEX_KEY = "swarm:dispatch:index";
+export const DISPATCH_INDEX_LIMIT = 50;
+
+export type DispatchStatus = "queued" | "running" | "completed" | "failed";
+
+export type DispatchRecord = {
+  id: string;
+  agentId: string;
+  task: string;
+  toolName?: string;
+  status: DispatchStatus;
+  sessionId?: string;
+  reply?: string;
+  error?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Peer connection name for a slug: the file name under bot/mcp-connections. */
+export function connectionName(slug: string): string {
+  return slug.replace(/-/g, "_");
+}
+
+type McpResult = { content?: Array<{ type: string; text?: string }>; isError?: boolean };
+
+/** Read the payload a peer's ask/check/call_tool returns. */
+export function parsePeerReply(result: unknown): {
+  status: string;
+  sessionId?: string;
+  reply?: string;
+  error?: string;
+} {
+  const r = result as McpResult;
+  const text = r?.content?.find((part) => part.type === "text")?.text;
+  if (text === undefined) {
+    return { status: "failed", error: "peer returned no text payload" };
+  }
+  let parsed: Record<string, unknown> | undefined;
+  try {
+    const value = JSON.parse(text) as unknown;
+    if (value && typeof value === "object") parsed = value as Record<string, unknown>;
+  } catch {
+    parsed = undefined;
+  }
+  if (!parsed) {
+    return r.isError ? { status: "failed", error: text.slice(0, 2000) } : { status: "completed", reply: text };
+  }
+  const sessionId = typeof parsed.sessionId === "string" ? parsed.sessionId : undefined;
+  const failed = r.isError === true || parsed.isError === true || parsed.status === "error";
+  if (failed) {
+    const message = parsed.errorMessage ?? parsed.error ?? parsed.result ?? text;
+    return {
+      status: "failed",
+      sessionId,
+      error: (typeof message === "string" ? message : JSON.stringify(message)).slice(0, 2000),
+    };
+  }
+  // call_tool answers { result }, ask/check answer { status, sessionId, reply }.
+  const reply =
+    typeof parsed.reply === "string"
+      ? parsed.reply
+      : "result" in parsed
+        ? JSON.stringify(parsed.result)
+        : undefined;
+  return {
+    status: typeof parsed.status === "string" ? parsed.status : "completed",
+    sessionId,
+    reply,
+  };
+}
+
+export function toDispatchStatus(peerStatus: string): DispatchStatus {
+  if (peerStatus === "completed") return "completed";
+  if (peerStatus === "running" || peerStatus === "queued") return "running";
+  return "failed";
+}
