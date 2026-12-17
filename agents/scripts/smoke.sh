@@ -62,4 +62,10 @@ call hive dispatch_status '{}' \
   | expect "hive dispatch_status history" 'len(r["result"]["dispatches"])>=2'
 call hive swarm_briefing '{}' \
   | expect "hive swarm_briefing gathers both peers" "r['result']['today']=='$TODAY' and r['result']['study']['ok'] and r['result']['study']['data']['counts']['dueToday']>=1 and r['result']['calendar']['ok'] and any('$RUN' in e['title'] for e in r['result']['calendar']['data']['events'])"
+TASK_ID=$(call student-coach list_tasks '{"status":"active"}' | python3 -c "import json,sys; r=json.load(sys.stdin); print(next(t['id'] for t in r['result']['tasks'] if '$RUN' in t['title']))")
+call student-coach delete_task "{\"id\":\"$TASK_ID\"}" \
+  | expect "student-coach delete_task" 'r["result"]["ok"]'
+EVENT_ID=$(call life-ops list_events "{\"fromDate\":\"$TODAY\",\"toDate\":\"$TODAY\"}" | python3 -c "import json,sys; r=json.load(sys.stdin); print(next(e['id'] for e in r['result']['events'] if '$RUN' in e['title']))")
+call life-ops delete_event "{\"id\":\"$EVENT_ID\"}" \
+  | expect "life-ops delete_event" 'r["result"]["ok"]'
 echo "swarm smoke passed"
