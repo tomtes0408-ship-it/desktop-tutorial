@@ -4,13 +4,11 @@ import {
   BUILTIN_PEERS,
   canonicalAgentId,
   DISPATCH_PREFIX,
+  NON_PEER_REVIEWERS,
   SWARM_KEY,
   type DispatchRecord,
   type SwarmAgent,
 } from "../lib/swarm.js";
-
-/** Reviewers that are not peers: hive's own critic subagent and the human user. */
-const NON_PEER_REVIEWERS = ["critic", "user"];
 
 export default defineTool({
   description:

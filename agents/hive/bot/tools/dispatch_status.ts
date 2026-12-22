@@ -1,10 +1,11 @@
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
 import {
-  BUILTIN_PEERS,
+  backfillVerification,
   connectionName,
   DISPATCH_INDEX_KEY,
   DISPATCH_PREFIX,
+  findAgent,
   parsePeerReply,
   SWARM_KEY,
   toDispatchStatus,
@@ -26,9 +27,13 @@ export default defineTool({
     if (!id) {
       const index = ((await ctx.host.kv.get(DISPATCH_INDEX_KEY)) as string[] | null) ?? [];
       const records = await Promise.all(
-        index
-          .slice(0, limit)
-          .map(async (key) => (await ctx.host.kv.get(`${DISPATCH_PREFIX}${key}`)) as DispatchRecord | null),
+        index.slice(0, limit).map(async (key) => {
+          const record = (await ctx.host.kv.get(`${DISPATCH_PREFIX}${key}`)) as DispatchRecord | null;
+          if (record && backfillVerification(record)) {
+            await ctx.host.kv.put(`${DISPATCH_PREFIX}${key}`, record);
+          }
+          return record;
+        }),
       );
       return { ok: true, dispatches: records.filter((r): r is DispatchRecord => r !== null) };
     }
@@ -39,13 +44,12 @@ export default defineTool({
       return { ok: false, error: "not_found", id };
     }
     if (record.status !== "running" || !record.sessionId) {
+      if (backfillVerification(record)) await ctx.host.kv.put(key, record);
       return { ok: true, dispatch: record };
     }
 
     const registered = ((await ctx.host.kv.get(SWARM_KEY)) as SwarmAgent[] | null) ?? [];
-    const agent =
-      BUILTIN_PEERS.find((peer) => peer.id === record.agentId) ??
-      registered.find((entry) => entry.id === record.agentId);
+    const agent = findAgent(registered, record.agentId);
     const connection = connectionName(agent?.peerSlug ?? record.agentId);
     try {
       const result = await ctx.host.mcp.callTool(connection, "check", {
@@ -60,9 +64,7 @@ export default defineTool({
       record.error = error instanceof Error ? error.message : String(error);
     }
     record.updatedAt = new Date().toISOString();
-    if (record.status === "completed" && !record.verification) {
-      record.verification = { state: "self-reported" };
-    }
+    backfillVerification(record);
     await ctx.host.kv.put(key, record);
     return { ok: record.status !== "failed", dispatch: record };
   },

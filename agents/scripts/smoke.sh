@@ -52,6 +52,12 @@ call study-brief compose_brief '{"kind":"morning"}' \
   | expect "study-brief compose_brief" 'len(r["result"]["sections"])==4'
 call hive list_swarm '{}' \
   | expect "hive list_swarm" 'r["result"]["total"]>=3'
+call hive register_agent '{"id":"Critic","description":"tries to take a reviewer id"}' \
+  | expect "register_agent refuses a reserved reviewer id" 'r["result"]["error"]=="id_reserved"'
+call hive register_agent '{"id":"Student_Coach","description":"another spelling of a builtin"}' \
+  | expect "register_agent refuses a builtin under another spelling" 'r["result"]["error"]=="id_conflicts_with_builtin"'
+call hive dispatch_task '{"agentId":"Student_Coach","task":"briefing","toolName":"daily_briefing"}' \
+  | expect "dispatch_task finds a peer under another spelling and stores its canonical id" "r['result']['dispatch']['status']=='completed' and r['result']['dispatch']['agentId']=='student-coach'"
 DISP=$(call hive dispatch_task '{"agentId":"student-coach","task":"briefing","toolName":"daily_briefing"}')
 echo "$DISP" | expect "hive -> student-coach direct tool" "r['result']['dispatch']['status']=='completed' and 'smoke task $RUN' in r['result']['dispatch']['reply']"
 echo "$DISP" | expect "a peer answer starts as self-reported" "r['result']['dispatch']['verification']['state']=='self-reported'"

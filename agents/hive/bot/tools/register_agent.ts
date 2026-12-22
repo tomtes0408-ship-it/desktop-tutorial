@@ -2,6 +2,8 @@ import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
 import {
   BUILTIN_PEERS,
+  canonicalAgentId,
+  NON_PEER_REVIEWERS,
   normalizeId,
   SWARM_KEY,
   type SwarmAgent,
@@ -20,11 +22,17 @@ export default defineTool({
   dryRunResult: ({ id, description }) => ({
     ok: true,
     dryRun: true,
-    agent: { id: normalizeId(id), description },
+    agent: { id: canonicalAgentId(id), description },
   }),
   async execute({ id, description, peerSlug, endpointHint }, ctx) {
-    const normalized = normalizeId(id);
-    if (BUILTIN_PEERS.some((peer) => peer.id === normalized)) {
+    const normalized = canonicalAgentId(id);
+    if (normalized.length < 2) {
+      return { ok: false, error: "invalid_id", id: normalized };
+    }
+    if (NON_PEER_REVIEWERS.includes(normalized)) {
+      return { ok: false, error: "id_reserved", id: normalized };
+    }
+    if (BUILTIN_PEERS.some((peer) => canonicalAgentId(peer.id) === normalized)) {
       return { ok: false, error: "id_conflicts_with_builtin", id: normalized };
     }
 
@@ -37,7 +45,7 @@ export default defineTool({
       endpointHint,
       registeredAt: new Date().toISOString(),
     };
-    const without = registered.filter((agent) => agent.id !== normalized);
+    const without = registered.filter((agent) => canonicalAgentId(agent.id) !== normalized);
     without.push(next);
     await ctx.host.kv.put(SWARM_KEY, without);
     return { ok: true, agent: next, count: without.length };
