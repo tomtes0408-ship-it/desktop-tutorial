@@ -1,12 +1,12 @@
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
 import {
-  BUILTIN_PEERS,
+  canonicalAgentId,
   connectionName,
   DISPATCH_INDEX_KEY,
   DISPATCH_INDEX_LIMIT,
   DISPATCH_PREFIX,
-  normalizeId,
+  findAgent,
   parsePeerReply,
   SWARM_KEY,
   toDispatchStatus,
@@ -29,19 +29,17 @@ export default defineTool({
   dryRunResult: ({ agentId, task }) => ({
     ok: true,
     dryRun: true,
-    agentId: normalizeId(agentId),
+    agentId: canonicalAgentId(agentId),
     taskPreview: task.slice(0, 80),
   }),
   async execute({ agentId, task, toolName, input }, ctx) {
-    const normalized = normalizeId(agentId);
     const registered = ((await ctx.host.kv.get(SWARM_KEY)) as SwarmAgent[] | null) ?? [];
-    const agent =
-      BUILTIN_PEERS.find((peer) => peer.id === normalized) ??
-      registered.find((entry) => entry.id === normalized);
+    const agent = findAgent(registered, agentId);
 
     if (!agent) {
-      return { ok: false, error: "unknown_agent", agentId: normalized };
+      return { ok: false, error: "unknown_agent", agentId: canonicalAgentId(agentId) };
     }
+    const normalized = canonicalAgentId(agent.id);
 
     const now = new Date().toISOString();
     const record: DispatchRecord = {
@@ -76,6 +74,7 @@ export default defineTool({
         "external agent is only in the directory; add a peer connection file to reach it live";
     }
     record.updatedAt = new Date().toISOString();
+    if (record.status === "completed") record.verification = { state: "self-reported" };
 
     await ctx.host.kv.put(`${DISPATCH_PREFIX}${record.id}`, record);
     const index = ((await ctx.host.kv.get(DISPATCH_INDEX_KEY)) as string[] | null) ?? [];

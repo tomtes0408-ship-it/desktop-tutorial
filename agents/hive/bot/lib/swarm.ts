@@ -37,6 +37,23 @@ export function normalizeId(id: string): string {
   return id.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
 }
 
+/** One id per agent whatever the spelling: "Student_Coach" and "student-coach" are the same agent. */
+export function canonicalAgentId(id: string): string {
+  return normalizeId(id).replace(/[._]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** Reviewers that are not peers: hive's own critic subagent and the human user. No agent may register under these ids. */
+export const NON_PEER_REVIEWERS = ["critic", "user"];
+
+/** Find a built-in or registered agent by id, matching canonical ids so any spelling finds the same agent. */
+export function findAgent(registered: SwarmAgent[], id: string): SwarmAgent | undefined {
+  const wanted = canonicalAgentId(id);
+  return (
+    BUILTIN_PEERS.find((peer) => canonicalAgentId(peer.id) === wanted) ??
+    registered.find((entry) => canonicalAgentId(entry.id) === wanted)
+  );
+}
+
 export const DISPATCH_PREFIX = "swarm:dispatch:";
 export const DISPATCH_INDEX_KEY = "swarm:dispatch:index";
 export const DISPATCH_INDEX_LIMIT = 50;
@@ -54,6 +71,21 @@ export type DispatchRecord = {
   error?: string;
   createdAt: string;
   updatedAt: string;
+  /** A peer's answer counts as self-reported until an independent reviewer records a verdict. */
+  verification?: Verification;
+  /** Earlier verdicts, oldest first, when a task was reviewed more than once. */
+  reviewHistory?: Verification[];
+};
+
+export type VerificationState = "self-reported" | "pass" | "revise" | "blocked";
+
+export type Verification = {
+  state: VerificationState;
+  reviewer?: string;
+  checks?: string[];
+  note?: string;
+  reviewedAt?: string;
+  sessionId?: string;
 };
 
 /** Peer connection name for a slug: the file name under bot/mcp-connections. */
@@ -107,6 +139,18 @@ export function parsePeerReply(result: unknown): {
     sessionId,
     reply,
   };
+}
+
+/**
+ * Records completed before verification existed have none. Read them as
+ * self-reported, never as verified. Returns true when the record was changed.
+ */
+export function backfillVerification(record: DispatchRecord): boolean {
+  if (record.status === "completed" && !record.verification) {
+    record.verification = { state: "self-reported" };
+    return true;
+  }
+  return false;
 }
 
 export function toDispatchStatus(peerStatus: string): DispatchStatus {
