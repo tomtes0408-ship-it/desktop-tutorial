@@ -9,6 +9,7 @@
 - `add_task` — יצירת משימה
 - `list_tasks` — רשימה / סינון
 - `update_task` — עדכון סטטוס/פרטים
+- `delete_task` — מחיקה סופית (העדף `update_task` ל־cancelled כשצריך היסטוריה)
 - `upcoming_deadlines` — דדליינים קרובים
 - `daily_briefing` — תדריך מובנה מהמשימות
 

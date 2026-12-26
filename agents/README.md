@@ -14,13 +14,13 @@
 מהשורש של הריפו — חשוב להריץ את **תיקיית** `agents` (לא סוכן בודד), כדי ש־peers יימצאו:
 
 ```bash
-npx --yes "@grok/agent-sdk@0.7.10" dev ./agents
+npx --yes "@grok/agent-sdk@0.8.0" dev ./agents
 ```
 
 קריאת כלי בלי מודל:
 
 ```bash
-npx --yes "@grok/agent-sdk@0.7.10" tool call list_swarm --dir ./agents --slug hive --input '{}' --json
+npx --yes "@grok/agent-sdk@0.8.0" tool call list_swarm --dir ./agents --slug hive --input '{}' --json
 ```
 
 ## איך הנחיל עובד
@@ -56,10 +56,16 @@ agents/scripts/smoke.sh
 
 ```bash
 for d in agents/hive agents/student-coach agents/study-brief agents/life-ops; do
-  npx --yes "@grok/agent-sdk@0.7.10" validate --dir "$d"
+  npx --yes "@grok/agent-sdk@0.8.0" validate --dir "$d"
   npx tsc --noEmit -p "$d"
 done
 ```
+
+## מצב נוכחי (תמצית)
+- `validate` + smoke כלים: ירוק מקומית
+- SDK: `@grok/agent-sdk@0.8.0`
+- Deploy מנוהל: עדיין לא (אין slugs ב־Cursor hosting)
+- Workers Builds ב־Cloudflare: נפרד מהנחיל; דורש Build token ב־dashboard אם הצ׳ק אדום
 
 ## מה נשאר לשלב הבא (דורש אותך)
 - חיבור Slack
